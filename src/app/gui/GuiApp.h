@@ -389,6 +389,10 @@ private:
 
     // ---- screens ----
     void draw_menu_bar();
+#ifdef SS_EDITION_PACKAGE
+    void draw_examples(bool show);
+    const spirula::i18n::Msg* _example_error = nullptr;
+#endif
     void draw_home();
     void draw_home_banner(float avail, float indent);
     // The recent list under its tabs. `scroll`: in a scrolling child of its

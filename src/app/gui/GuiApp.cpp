@@ -2,6 +2,10 @@
 
 #include "app/gui/GuiApp.h"
 #include "app/gui/stereo/Settings.h"
+#ifdef SS_EDITION_PACKAGE
+#include "core/Sha256.h"
+#include "i18n/catalog/Examples.h"
+#endif
 #include "i18n/catalog/Dense.h"
 #include "roma/model/Fetch.h"
 #include "dense/ConfigFields.h"
@@ -3824,7 +3828,80 @@ bool GuiApp::recent_blocked(const RecentItem& it) const {
     return !dataset_busy() || norm(it.path) != norm(_workspace);
 }
 
+#ifdef SS_EDITION_PACKAGE
+// Training writes project state alongside the camera file. Only copy the
+// source set, and reserve a new directory even for two simultaneous launches.
+static fs::path copy_example(const fs::path& source) {
+    const char* home = std::getenv("HOME");
+    if (!home || !fs::path(home).is_absolute()) return {};
+    std::error_code ec;
+    for (unsigned n = 1; n <= 10000; ++n) {
+        const auto dest = fs::path(home) / ("Spirula-Duck-" + std::to_string(n));
+        if (fs::create_directory(dest, ec)) {
+            fs::copy(source, dest, fs::copy_options::recursive, ec);
+            if (!ec) return dest;
+            fs::remove_all(dest, ec);
+            return {};
+        }
+        if (ec && ec != std::errc::file_exists) return {};
+    }
+    return {};
+}
+
+void GuiApp::draw_examples(bool show) {
+    using namespace spirula::i18n::msg::examples;
+    using stereo::translated;
+    const auto& title = translated(example_menu, example_menu_pl);
+    if (show) {
+        _example_error = nullptr;
+        ui::OpenPopup(title);
+    }
+    if (!ui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    const fs::path root = "/usr/share/spirula-studio/examples";
+    const fs::path town = "/var/cache/sparky-aptus-stereo-appcenter/la-sarraz.ply";
+    ImGui::PushTextWrapPos(px(455.0f));
+    ui::TextRaw("Spirula Studio · Harry Chen");
+    ImGui::Separator();
+    ui::TextRaw("Daniel Campos Ramos · CC0 1.0");
+    if (ui::Button(translated(example_duck, example_duck_pl))) {
+        ImGui::CloseCurrentPopup();
+        request_open_splat((root / "duck.ply").string());
+    }
+    ui::Text(translated(example_copy, example_copy_pl));
+    if (ui::Button(translated(example_train, example_train_pl))) {
+        auto dir = copy_example(root / "duck");
+        if (dir.empty()) _example_error = &translated(example_copy_error, example_copy_error_pl);
+        else {
+            ImGui::CloseCurrentPopup();
+            request_open_dataset(dir.string());
+        }
+    }
+    ImGui::Separator();
+    ui::TextRaw("La Sarraz · mini99 · CC BY 4.0 · 230 640 675 B");
+    std::error_code ec;
+    if (fs::is_regular_file(town, ec) && _example_error != &translated(example_invalid, example_invalid_pl)) {
+        if (ui::Button(translated(example_town, example_town_pl))) {
+            if (spirula::sha256_file(town.string()) == "451f1f949ee920c8faa2fc674afd512b3d13163bd6579903b44253cac95161ae") {
+                ImGui::CloseCurrentPopup();
+                request_open_splat(town.string());
+            } else _example_error = &translated(example_invalid, example_invalid_pl);
+        }
+    } else if (ui::Button(translated(example_fetch, example_fetch_pl))) {
+        if (launch_detached({"/usr/bin/sparky-aptus-stereo-appcenter", "--open-package", "aptus://graedi_spirula-sarraz"}))
+            ImGui::CloseCurrentPopup();
+        else _example_error = &translated(example_launch_error, example_launch_error_pl);
+    }
+    if (_example_error) ui::Text(*_example_error);
+    ImGui::PopTextWrapPos();
+    if (ui::Button(msg::cancel)) ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+#endif
+
 void GuiApp::draw_menu_bar() {
+#ifdef SS_EDITION_PACKAGE
+    bool examples = false;
+#endif
     if (!ImGui::BeginMenuBar()) return;
     if (ui::BeginMenu(msg::menu_file)) {
         if (ui::MenuItem(msg::menu_open_dataset)) {
@@ -3843,6 +3920,11 @@ void GuiApp::draw_menu_bar() {
             open_pick(PickAction::SplatFile, msg::viewer_pick_file.get(),
                       FileDialog::Mode::File, {".ply"});
         }
+#ifdef SS_EDITION_PACKAGE
+        using namespace spirula::i18n::msg::examples;
+        examples = ui::MenuItem(stereo::translated(example_menu, example_menu_pl), nullptr, false,
+                                !native_work_busy() && !training_busy());
+#endif
         if (ui::BeginMenu(msg::menu_open_recent, !_recent.items().empty())) {
             probe_recent();
             RecentItem go;
@@ -3938,6 +4020,9 @@ void GuiApp::draw_menu_bar() {
         ImGui::EndMenu();
     }
     ImGui::EndMenuBar();
+#ifdef SS_EDITION_PACKAGE
+    draw_examples(examples);
+#endif
 }
 
 // The picker. Everything about it is designed for a user who cannot read the
