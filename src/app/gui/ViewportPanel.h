@@ -235,7 +235,7 @@ public:
     // saved in; null hides them.
     void set_views(std::shared_ptr<ViewBookmarkSet> set, const spirula::Sim3& model_to_store);
     void save_view(int slot);
-    void go_to_view(int slot);
+    void go_to_view(int slot, bool as_home = false);
     static const char* camera_model_label(int model);
     // The pose in the saved-views frame (set = false without one), and the
     // saved view it sits on, -1 when none.

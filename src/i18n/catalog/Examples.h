@@ -131,6 +131,22 @@ SS_MSG(example_invalid,
     TR("Doğrulama başarısız. La Sarraz’ı Stereo APTus ile yeniden indirin."));
 inline constexpr auto example_invalid_pl = stereo::with_polish(example_invalid, "Weryfikacja nie powiodła się. Ponownie pobierz La Sarraz w Stereo APTus.");
 
+SS_MSG(example_catalogue,
+    EN("Cannot read the example details. Reinstall Stereo APTus."),
+    JA("作例の情報を読み込めません。Stereo APTus を再インストールしてください。"),
+    ZH_HANS("无法读取示例信息。请重新安装 Stereo APTus。"),
+    ZH_HANT("無法讀取範例資訊。請重新安裝 Stereo APTus。"),
+    KO("예제 정보를 읽을 수 없습니다. Stereo APTus를 다시 설치하세요."),
+    DE("Beispieldaten nicht lesbar. Stereo APTus neu installieren."),
+    FR("Impossible de lire les informations sur l’exemple. Réinstallez Stereo APTus."),
+    ES("No se pueden leer los datos del ejemplo. Vuelve a instalar Stereo APTus."),
+    PT("Não foi possível ler os dados do exemplo. Reinstale o Stereo APTus."),
+    IT("Impossibile leggere i dati dell’esempio. Reinstalla Stereo APTus."),
+    NL("Kan de voorbeeldgegevens niet lezen. Installeer Stereo APTus opnieuw."),
+    RU("Не удалось прочитать данные примера. Переустановите Stereo APTus."),
+    TR("Örnek bilgileri okunamadı. Stereo APTus uygulamasını yeniden yükleyin."));
+inline constexpr auto example_catalogue_pl = stereo::with_polish(example_catalogue, "Nie można odczytać danych przykładu. Zainstaluj ponownie Stereo APTus.");
+
 SS_MSG(example_launch_error,
     EN("Could not open Stereo APTus. Find La Sarraz under Media."),
     JA("Stereo APTus を開けません。「メディア」で La Sarraz を探してください。"),

@@ -390,7 +390,10 @@ private:
     // ---- screens ----
     void draw_menu_bar();
 #ifdef SS_EDITION_PACKAGE
-    void draw_examples(bool show);
+    void draw_examples();
+    bool _open_examples = false;
+    std::string _example_credit, _example_path, _example_sha256;
+    uintmax_t _example_size = 0;
     const spirula::i18n::Msg* _example_error = nullptr;
 #endif
     void draw_home();

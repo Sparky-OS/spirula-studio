@@ -3707,6 +3707,9 @@ void GuiApp::frame() {
         case Screen::Batch:  draw_batch();  break;
         case Screen::Mesh:   draw_mesh();   break;
     }
+#ifdef SS_EDITION_PACKAGE
+    draw_examples();
+#endif
     if (_roi_editor.is_open()) _roi_editor.draw();
 
     // A job cancelled by the editor's close finishes its stage off this thread.
@@ -3848,17 +3851,38 @@ static fs::path copy_example(const fs::path& source) {
     return {};
 }
 
-void GuiApp::draw_examples(bool show) {
+void GuiApp::draw_examples() {
     using namespace spirula::i18n::msg::examples;
     using stereo::translated;
     const auto& title = translated(example_menu, example_menu_pl);
-    if (show) {
+    if (_open_examples) {
+        _open_examples = false;
         _example_error = nullptr;
+        _example_credit.clear();
+        try {
+            const auto data = json_parse_file(
+                "/usr/share/sparky/sparky-aptus-stereo-appcenter/downloads/spirula-sarraz.json");
+            auto field = [&](const char* key) {
+                const auto* value = data.find(key);
+                return value ? value->as_string() : std::string();
+            };
+            const auto name = field("name"), author = field("author"), licence = field("licence");
+            _example_path = field("path");
+            _example_sha256 = field("sha256");
+            const auto size = data.find("size");
+            if (size && size->as_int() > 0 && _example_sha256.size() == 64 &&
+                fs::path(_example_path).is_absolute() && !name.empty() && !author.empty() && !licence.empty()) {
+                _example_size = size->as_int();
+                _example_credit = name + " · " + author + " · " + licence + " · " +
+                                  std::to_string(_example_size) + " B";
+            }
+        } catch (const std::runtime_error&) {
+            _example_credit.clear();
+        }
         ui::OpenPopup(title);
     }
     if (!ui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
     const fs::path root = "/usr/share/spirula-studio/examples";
-    const fs::path town = "/var/cache/sparky-aptus-stereo-appcenter/la-sarraz.ply";
     ImGui::PushTextWrapPos(px(455.0f));
     ui::TextRaw("Spirula Studio · Harry Chen");
     ImGui::Separator();
@@ -3877,13 +3901,16 @@ void GuiApp::draw_examples(bool show) {
         }
     }
     ImGui::Separator();
-    ui::TextRaw("La Sarraz · mini99 · CC BY 4.0 · 230 640 675 B");
+    ui::TextRaw(_example_credit);
     std::error_code ec;
-    if (fs::is_regular_file(town, ec) && _example_error != &translated(example_invalid, example_invalid_pl)) {
+    if (_example_credit.empty()) {
+        ui::Text(translated(example_catalogue, example_catalogue_pl));
+    } else if (fs::is_regular_file(_example_path, ec) && _example_error != &translated(example_invalid, example_invalid_pl)) {
         if (ui::Button(translated(example_town, example_town_pl))) {
-            if (spirula::sha256_file(town.string()) == "451f1f949ee920c8faa2fc674afd512b3d13163bd6579903b44253cac95161ae") {
+            if (fs::file_size(_example_path, ec) == _example_size &&
+                spirula::sha256_file(_example_path) == _example_sha256) {
                 ImGui::CloseCurrentPopup();
-                request_open_splat(town.string());
+                request_open_splat(_example_path);
             } else _example_error = &translated(example_invalid, example_invalid_pl);
         }
     } else if (ui::Button(translated(example_fetch, example_fetch_pl))) {
@@ -3899,9 +3926,6 @@ void GuiApp::draw_examples(bool show) {
 #endif
 
 void GuiApp::draw_menu_bar() {
-#ifdef SS_EDITION_PACKAGE
-    bool examples = false;
-#endif
     if (!ImGui::BeginMenuBar()) return;
     if (ui::BeginMenu(msg::menu_file)) {
         if (ui::MenuItem(msg::menu_open_dataset)) {
@@ -3922,8 +3946,8 @@ void GuiApp::draw_menu_bar() {
         }
 #ifdef SS_EDITION_PACKAGE
         using namespace spirula::i18n::msg::examples;
-        examples = ui::MenuItem(stereo::translated(example_menu, example_menu_pl), nullptr, false,
-                                !native_work_busy() && !training_busy());
+        _open_examples = ui::MenuItem(stereo::translated(example_menu, example_menu_pl),
+                                      nullptr, false, !native_work_busy() && !training_busy());
 #endif
         if (ui::BeginMenu(msg::menu_open_recent, !_recent.items().empty())) {
             probe_recent();
@@ -4020,9 +4044,6 @@ void GuiApp::draw_menu_bar() {
         ImGui::EndMenu();
     }
     ImGui::EndMenuBar();
-#ifdef SS_EDITION_PACKAGE
-    draw_examples(examples);
-#endif
 }
 
 // The picker. Everything about it is designed for a user who cannot read the
@@ -4231,6 +4252,15 @@ void GuiApp::draw_home() {
                   FileDialog::Mode::FileOrFolder, kOpenableExtensions);
     }
     ui::help_on_hover(msg::home_open_splat_help);
+
+#ifdef SS_EDITION_PACKAGE
+    using namespace spirula::i18n::msg::examples;
+    auto example = stereo::translated(example_menu, example_menu_pl);
+    example.id = "home_example";
+    ImGui::BeginDisabled(native_work_busy() || training_busy());
+    if (ui::Button(example, ImVec2(-1, bh))) _open_examples = true;
+    ImGui::EndDisabled();
+#endif
 
     if (ui::Button(msg::home_make_mesh, ImVec2(-1, bh))) _screen = Screen::Mesh;
     ui::help_on_hover(msg::home_make_mesh_help);

@@ -267,6 +267,10 @@ void bind_file_views(ViewportPanel& panel, const std::string& asked,
         return;
     }
     panel.set_views(view_bookmarks(h.folder), h.file_to_dataset * file_to_model.inverse());
+#ifdef SS_EDITION_PACKAGE
+    if (file == "/usr/share/spirula-studio/examples/duck.ply")
+        panel.go_to_view(0, true);
+#endif
 }
 
 // ---------------------------------------------------------------------------
@@ -326,7 +330,7 @@ void ViewportPanel::save_view(int slot) {
     _views->save();
 }
 
-void ViewportPanel::go_to_view(int slot) {
+void ViewportPanel::go_to_view(int slot, bool as_home) {
     if (!_views || slot < 0 || slot >= kNumViews) return;
     const ViewBookmark& b = _views->slot[(size_t)slot];
     if (!b.set) return;
@@ -345,6 +349,12 @@ void ViewportPanel::go_to_view(int slot) {
     _anim = false;
     _frame_anim = false;
     set_view_lens(b.ortho ? 4 : b.cam_model, b.fov_deg);
+    if (as_home) {
+        _glide = false;
+        _home = _cam = to;
+        _dirty = true;
+        return;
+    }
     _glide_from = _cam;
     _glide_to = to;
     _glide_last = _cam;
